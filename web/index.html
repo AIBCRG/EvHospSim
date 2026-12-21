@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EvHosp: event-camera hospital robot simulator</title>
+<style>
+:root{
+  /* layout: 3D view on the left, sensor instruments and controls in a fixed column on the right */
+  --bg:#0c0f13; --panel:#141920; --line:#232c36; --ink:#e6ebf0; --dim:#8b97a3; --accent:#46c8b4;
+  --ok:#62c370; --warn:#e0a83a; --crit:#e5645a;
+  --sans:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 var(--sans)}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 692px;height:100%}
+.stage{position:relative;min-height:0;min-width:0}
+#view{display:block;width:100%;height:100%}
+.stagebar{position:absolute;left:12px;top:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+.stagebar>*{pointer-events:auto}
+.chip{background:rgba(12,15,19,.82);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font:500 12px var(--mono);white-space:nowrap}
+.chip span{color:var(--dim);font-family:var(--sans);font-weight:400;margin-right:6px}
+.chip[data-s=ok] b{color:var(--ok)} .chip[data-s=warn] b{color:var(--warn)} .chip[data-s=crit] b{color:var(--crit)} .chip b{font-weight:500}
+.stagefoot{position:absolute;left:12px;bottom:12px;right:12px;display:flex;gap:8px;align-items:flex-end;justify-content:space-between;pointer-events:none}
+.stagefoot>*{pointer-events:auto}
+#map{width:248px;height:188px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.side{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px}
+h1{font:600 15px var(--sans);margin:0;letter-spacing:.01em}
+.sub{color:var(--dim);margin:2px 0 0}
+h2{font:600 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 8px}
+.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+figure{margin:0}
+figure canvas{display:block;width:100%;aspect-ratio:16/9;image-rendering:pixelated;border:1px solid var(--line);border-radius:4px;background:#1e2530}
+figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--dim);font-size:12px;margin-top:5px;min-height:24px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+.row{display:grid;grid-template-columns:118px minmax(0,1fr) 92px;gap:8px;align-items:center}
+.row label{color:var(--dim)} .row output{font:12px var(--mono);text-align:right;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+select,button{font:500 12px var(--sans);color:var(--ink);background:#1b222b;border:1px solid var(--line);border-radius:5px;padding:5px 9px}
+button{cursor:pointer} button:hover,select:hover{border-color:#3a4857}
+button.primary{background:var(--accent);border-color:var(--accent);color:#062019;font-weight:600}
+button.on{background:var(--crit);border-color:var(--crit);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{color:var(--dim);font-size:12px;margin:6px 0 0}
+.checks.acts{gap:6px 14px}
+.legend{display:flex;gap:10px;font:11px var(--mono);color:var(--dim)} .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#loading{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;z-index:5;transition:opacity .4s}
+#loading.done{opacity:0;pointer-events:none}
+#loading .track{width:260px;height:4px;background:var(--line);border-radius:2px;overflow:hidden} #loadBar{height:100%;width:0;background:var(--accent);transition:width .2s}
+#loadMsg{color:var(--dim);max-width:420px;text-align:center;padding:0 16px}
+@media (max-width:1180px){.app{grid-template-columns:1fr;grid-template-rows:56vh auto;height:auto;min-height:100%}.side{border-left:0;border-top:1px solid var(--line);overflow:visible}}
+@media (max-width:560px){.grid{grid-template-columns:1fr}.stagefoot #map{width:160px;height:122px}}
+@media (prefers-reduced-motion:reduce){#loading,#loadBar{transition:none}}
+table{width:100%;border-collapse:collapse;font:12px var(--mono)}
+th{font:600 10px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);text-align:left;padding:3px 6px 3px 0;border-bottom:1px solid var(--line)}
+td{padding:3px 6px 3px 0;border-bottom:1px solid #1b222b;white-space:nowrap}
+td.z-clear{color:var(--ok)} td.z-slow{color:var(--warn)} td.z-stop{color:var(--crit)}
+.tablebox{border:1px solid var(--line);border-radius:4px;padding:6px 8px;aspect-ratio:16/9;overflow:auto;background:#12161c}
+.wide{grid-column:1/-1}
+.checks{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.checks label{display:flex;gap:5px;align-items:center}
+input[type=number]{font:500 12px var(--mono);color:var(--ink);background:#1b222b;border:1px solid var(--line);border-radius:5px;padding:5px 6px;width:64px}
+#wsChips{display:contents}
+.z-stop{color:var(--crit)} .z-slow{color:var(--warn)} .z-clear{color:var(--ok)}
+#taskLog{font:12px var(--mono);color:var(--dim)} #taskLog span{color:var(--ink);margin-right:6px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <canvas id="view" aria-label="3D view of the hospital ward with people and the robot dog"></canvas>
+    <div class="stagebar">
+      <div class="chip"><span>Sim time</span><b id="sT">0.00 s</b></div>
+      <div class="chip"><span>Sim speed</span><b id="sRtf">0.00×</b></div>
+      <div class="chip"><span>Events L / R / mono</span><b id="sRate">0 kev/s</b></div>
+    </div>
+    <div class="stagefoot">
+      <canvas id="map" width="496" height="397" aria-label="Floor plan with people, robot and camera fields of view"></canvas>
+      <div class="bar">
+        <label class="chip" style="display:flex;gap:6px;align-items:center"><span style="margin:0">View</span>
+          <select id="viewmode" style="border:0;background:transparent;padding:0"><option value="orbit">Free orbit</option></select></label>
+        <button id="next">Next person / robot</button>
+        <button id="fallNow" title="The followed patient falls as their next action">Make a patient fall</button>
+        <button id="pause">Pause</button>
+      </div>
+    </div>
+    <div id="loading"><div style="font:600 15px var(--sans)">EvHosp hospital simulator</div><div class="track"><div id="loadBar"></div></div><div id="loadMsg">Loading</div></div>
+  </div>
+  <aside class="side">
+    <div><h1>EvHosp: event cameras on a hospital robot</h1><p class="sub">A Unitree Go2 with stereo EVK4 event cameras and an aligned RGB camera works in a hospital ward among staff, patients and visitors; a single event camera watches the corridor.</p></div>
+    <section>
+      <h2>Cameras</h2>
+      <div class="views">
+        <figure><canvas id="evL" width="640" height="360"></canvas><figcaption><span id="capL">Stereo left</span><label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="boxes" checked> Boxes</label></figcaption></figure>
+        <figure><canvas id="evR" width="640" height="360"></canvas><figcaption><span>Stereo right</span><span class="legend"><span><i style="background:#3ee07a"></i>ON</span><span><i style="background:#ff4d4d"></i>OFF</span></span></figcaption></figure>
+        <figure><canvas id="rgb" width="640" height="360"></canvas><figcaption><span>RGB camera (aligned with stereo left)</span><span></span></figcaption></figure>
+        <figure><canvas id="evM" width="640" height="360"></canvas><figcaption><span id="capM">Single event camera</span><span></span></figcaption></figure>
+        <figure><canvas id="gt" width="640" height="360"></canvas><figcaption><select id="gtCam" style="max-width:55%"></select><select id="gtMode" style="max-width:42%"><option value="depth">True depth 0–10 m</option><option value="seg">Classes</option><option value="pose">Intensity and body joints</option></select></figcaption></figure>
+        <figure><canvas id="radar" width="640" height="360"></canvas><figcaption><span>Safety radar around the robot</span><span></span></figcaption></figure>
+      </div>
+    </section>
+    <section>
+      <h2>People</h2>
+      <table><thead><tr><th>#</th><th>Role</th><th>Action label</th><th>Task</th><th>Room</th></tr></thead><tbody id="pplRows"></tbody></table>
+      <p class="note" id="counts"></p>
+    </section>
+    <section>
+      <h2>Robot dog</h2>
+      <table><thead><tr><th>#</th><th>Mode</th><th>Speed</th><th>Limit</th><th>Min TTC</th><th>Cargo</th></tr></thead><tbody id="dogRows"></tbody></table>
+      <p class="note" id="appStat"></p>
+      <div id="taskLog"></div>
+      <div class="bar" style="margin-top:8px">
+        <label>Task <select id="dogTask"><option value="mixed">Mixed (deliveries, patrol, guiding)</option><option value="delivery">Medication deliveries</option><option value="patrol">Patrol</option><option value="follow">Follow a nurse</option><option value="idle">Stand still</option></select></label>
+      </div>
+      <div class="checks" style="margin-top:8px">
+        <label><input type="checkbox" id="dSafety" checked> Speed and separation safety controller</label>
+        <label><input type="checkbox" id="dFall" checked> Go to a fallen patient</label>
+        <label><input type="checkbox" id="dGuide" checked> Guide visitors</label>
+      </div>
+      <div class="grid" style="margin-top:10px">
+        <div class="row"><label for="speed">Robot speed</label><input type="range" id="speed" min="0.2" max="1.6" step="0.1" value="0.8"><output id="speedV"></output></div>
+        <div class="row"><label for="ttcStop">Stop below TTC</label><input type="range" id="ttcStop" min="0.5" max="3" step="0.1" value="1"><output id="ttcStopV"></output></div>
+        <div class="row"><label for="distract">Distracted people</label><input type="range" id="distract" min="0" max="1" step="0.05" value="0.3"><output id="distractV"></output></div>
+        <div class="row"><label for="fallP">Fall chance per walk</label><input type="range" id="fallP" min="0" max="0.4" step="0.01" value="0.06"><output id="fallPV"></output></div>
+      </div>
+      <p class="note">The robot acts on the simulator's ground truth, not on a perception model, so the recorded data are not biased by a particular detector.</p>
+    </section>
+    <section>
+      <h2>Event versus RGB safety analysis</h2>
+      <table><thead><tr><th>#</th><th>Gap</th><th>TTC</th><th>Zone</th><th>Vis. px</th><th>Events</th><th>RGB</th><th>Sep. ev / RGB</th></tr></thead><tbody id="safeRows"></tbody></table>
+      <p class="note" id="safeStat"></p>
+      <div class="grid" style="margin-top:8px">
+        <div class="row"><label for="evWin">Event window</label><input type="range" id="evWin" min="2" max="50" step="1" value="10"><output id="evWinV"></output></div>
+        <div class="row"><label for="evProc">Event processing</label><input type="range" id="evProc" min="1" max="30" step="1" value="5"><output id="evProcV"></output></div>
+        <div class="row"><label for="rgbProc">RGB processing</label><input type="range" id="rgbProc" min="5" max="100" step="1" value="30"><output id="rgbProcV"></output></div>
+      </div>
+    </section>
+    <section>
+      <h2>Scenario</h2>
+      <div class="bar">
+        <label>Nurses <input type="number" id="nNurses" min="0" max="3" value="2"></label>
+        <label>Doctors <input type="number" id="nDoctors" min="0" max="2" value="1"></label>
+        <label>Walking patients <input type="number" id="nPatients" min="0" max="3" value="1"></label>
+        <label>Visitors <input type="number" id="nVisitors" min="0" max="3" value="2"></label>
+        <label>Wheelchairs <input type="number" id="nWheel" min="0" max="1" value="1"></label>
+        <label>Patients in bed <input type="number" id="nBed" min="0" max="6" value="3"></label>
+        <label>Robot dogs <input type="number" id="nDogs" min="0" max="2" value="1"></label>
+        <label>Seed <input type="number" id="seed" min="0" max="9999" value="1"></label>
+      </div>
+      <div class="bar" style="margin-top:8px">
+        <label>Lighting <select id="lighting"><option value="day">Day, about 300 lux</option><option value="evening">Evening, about 120 lux</option><option value="night">Night, about 8 lux</option></select></label>
+        <button id="apply" class="primary">Apply and restart</button>
+      </div>
+      <p class="note">The same seed replays the same run. People, robots, cameras and resolution take effect on restart.</p>
+    </section>
+    <section>
+      <h2>Sensors and mounting</h2>
+      <div class="grid">
+        <div class="row"><label for="res">Resolution</label><select id="res" style="grid-column:2/4"><option value="2">640 × 360 (2 × 2 binned, fast)</option><option value="1">1280 × 720 (EVK4 native)</option><option value="4">320 × 180 (preview)</option></select></div>
+        <div class="row"><label for="mono">Single event camera</label><select id="mono" style="grid-column:2/4"></select></div>
+        <div class="row"><label for="baseline">Stereo baseline (cm)</label><input type="number" id="baseline" min="4" max="30" value="12" style="grid-column:2/4"></div>
+        <div class="row"><label for="rgbFps">RGB frame rate</label><select id="rgbFps" style="grid-column:2/4"><option value="15">15 fps</option><option value="30" selected>30 fps</option><option value="60">60 fps</option></select></div>
+        <div class="row"><label for="win">Display window</label><input type="range" id="win" min="1" max="100" step="1" value="20"><output id="winV"></output></div>
+        <div class="row"><label for="thr">Contrast threshold</label><input type="range" id="thr" min="10" max="60" step="1" value="25"><output id="thrV"></output></div>
+        <div class="row"><label for="noise">Background noise</label><input type="range" id="noise" min="0" max="2" step="0.05" value="0.1"><output id="noiseV"></output></div>
+        <div class="row"><label for="refr">Refractory period</label><input type="range" id="refr" min="100" max="5000" step="100" value="1000"><output id="refrV"></output></div>
+      </div>
+    </section>
+    <section>
+      <h2>Recording</h2>
+      <div class="bar">
+        <label>Time step <select id="dt"><option value="5">5 ms</option><option value="2">2 ms</option><option value="1">1 ms</option></select></label>
+        <label>Labels <select id="labelHz"><option>10</option><option selected>20</option><option>30</option><option>50</option></select> Hz</label>
+        <label>Clip <select id="recDur"><option value="10">10 s</option><option value="30">30 s</option><option value="60" selected>60 s</option><option value="120">120 s</option><option value="300">300 s</option></select></label>
+        <label>Masks every <select id="recGT"><option value="0">never</option><option value="1" selected>frame</option><option value="2">2nd frame</option><option value="5">5th frame</option></select></label>
+        <button id="recBtn" class="primary" disabled>Record labelled clip</button>
+      </div>
+      <div class="checks" style="margin-top:8px">
+        <label><input type="checkbox" id="recRGB" checked> Save RGB frames</label>
+        <label><input type="checkbox" id="recWin"> Export event frames for windows <input id="winList" value="5,10,20,33" size="12"> ms</label>
+      </div>
+      <p class="note" id="recStatus">A clip holds the event streams, RGB frames, robot IMU, action intervals, body joints, boxes, masks, robot states, safety records and fall events.</p>
+      <p class="note" id="recMode"></p>
+      <h2 style="margin-top:12px">Batch</h2>
+      <div class="bar">
+        <label><input type="checkbox" id="b_day" checked> day</label><label><input type="checkbox" id="b_evening" checked> evening</label><label><input type="checkbox" id="b_night" checked> night</label>
+        <label>Seeds <input id="batchSeeds" value="1,2,3" size="10"></label>
+        <label>Warm-up <select id="batchWarm"><option value="0">0 s</option><option value="10">10 s</option><option value="30" selected>30 s</option><option value="60">60 s</option></select></label>
+        <button id="batchBtn">Record batch</button>
+      </div>
+      <p class="note" id="batchStatus"></p>
+    </section>
+  </aside>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Simulator: serve.py needs only the Python standard library.
+numpy
+pillow
+scipy
+opencv-python
+matplotlib
+pyyaml
+playwright        # headless recording (record.py)
+ultralytics       # YOLO26n detection / segmentation / tracking
+torch             # TTC and fall models

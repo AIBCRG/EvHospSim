@@ -1,0 +1,7 @@
+{"credits": [
+ {"item": "Human avatars and the walk, run, idle, sit, stand-up, turn, wave, clap, drink and crouch clips", "source": "Microsoft Rocketbox Avatar Library, https://github.com/microsoft/Microsoft-Rocketbox", "license": "MIT License, Copyright (c) Microsoft Corporation. Textures were resized."},
+ {"item": "Jump, kick, throw, pick-up, bend, lie-down, fall and get-up-from-floor clips", "source": "CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu, BVH conversion by B. Hahne (github.com/una-dinosauria/cmu-mocap). Retargeted to the Rocketbox skeleton for this simulator.", "license": "Free for any use. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."},
+ {"item": "Unitree Go2 meshes and kinematics", "source": "MuJoCo Menagerie (unitree_go2), https://github.com/google-deepmind/mujoco_menagerie. Meshes were simplified.", "license": "BSD 3-Clause License, Copyright Unitree Robotics"},
+ {"item": "three.js r170 and the hardwood floor texture from its examples", "source": "https://github.com/mrdoob/three.js", "license": "MIT License"},
+ {"item": "Hospital ward, furniture, equipment, wheelchair and robot cargo", "source": "Modelled in code for this simulator", "license": ""}
+]}
