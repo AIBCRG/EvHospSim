@@ -349,23 +349,6 @@ EvHosp/
 - Six avatar identities are reused with height variation. Patients in bed are static and produce events only from the
   robot's own motion. Lens distortion, mains flicker and the EVK4 event-rate controller are not modelled.
 
-## Contributors
-
-- **Muhammad Hamza Zafar**
-
-## Citation
-
-If you use EvHosp, please cite:
-
-```bibtex
-@article{zafar_evhosp,
-  title   = {EvHosp: A Privacy-Preserving Event-Camera Simulator and Multi-Task Benchmark for Safe Robot Navigation in Hospitals},
-  author  = {Zafar, Muhammad Hamza},
-  journal = {Robotics and Autonomous Systems},
-  note    = {under review},
-  year    = {2027}
-}
-```
 
 ## Credits and licences
 
